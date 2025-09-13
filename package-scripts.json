@@ -1,0 +1,9 @@
+{
+  "scripts": {
+    "seed": "tsx prisma/seed.ts",
+    "db:push": "prisma db push",
+    "db:seed": "prisma db seed",
+    "db:reset": "prisma migrate reset --force",
+    "setup-db": "npm run db:push && npm run db:seed"
+  }
+}

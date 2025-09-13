@@ -32,7 +32,6 @@ export default function AppContent() {
         setToken(savedToken)
         setUser(JSON.parse(savedUser))
       } catch (error) {
-        // Clear invalid data
         localStorage.removeItem('token')
         localStorage.removeItem('user')
       }

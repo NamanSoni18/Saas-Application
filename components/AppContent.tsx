@@ -23,7 +23,7 @@ export default function AppContent() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-
+    // Safely access localStorage since we're wrapped in NoSSR
     const savedToken = localStorage.getItem('token')
     const savedUser = localStorage.getItem('user')
     

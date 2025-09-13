@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import NotesList from './NotesList'
 import CreateNoteForm from './CreateNoteForm'
-import { useClientOnly } from '@/hooks/useClientOnly'
+import InviteUser from './InviteUser'
 
 interface User {
   id: string
@@ -42,7 +42,8 @@ export default function Dashboard({ user, token, onLogout }: DashboardProps) {
   const [error, setError] = useState('')
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [showUpgradePrompt, setShowUpgradePrompt] = useState(false)
-  const isClient = useClientOnly()
+
+  // Handle hydration safely - removed since we're using NoSSR wrapper
 
   const fetchNotes = async () => {
     try {
@@ -122,6 +123,33 @@ export default function Dashboard({ user, token, onLogout }: DashboardProps) {
     }
   }
 
+  const handleUpdateNote = async (noteId: string, title: string, content: string) => {
+    try {
+      const response = await fetch(`/api/notes/${noteId}`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ title, content }),
+      })
+
+      if (!response.ok) {
+        const data = await response.json()
+        throw new Error(data.error || 'Failed to update note')
+      }
+
+      const updatedNote = await response.json()
+      setNotes(notes.map(note => 
+        note.id === noteId ? { ...note, ...updatedNote } : note
+      ))
+      setError('')
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Network error. Please try again.')
+      throw error
+    }
+  }
+
   const handleUpgradeTenant = async () => {
     try {
       const response = await fetch(`/api/tenants/${user.tenant.slug}/upgrade`, {
@@ -138,11 +166,9 @@ export default function Dashboard({ user, token, onLogout }: DashboardProps) {
         return
       }
 
-      // Update user in localStorage only on client side
-      if (isClient && typeof window !== 'undefined') {
-        const updatedUser = { ...user, tenant: { ...user.tenant, plan: 'pro' } }
-        localStorage.setItem('user', JSON.stringify(updatedUser))
-      }
+      // Update user in localStorage
+      const updatedUser = { ...user, tenant: { ...user.tenant, plan: 'pro' } }
+      localStorage.setItem('user', JSON.stringify(updatedUser))
       
       setShowUpgradePrompt(false)
       setError('')
@@ -228,6 +254,13 @@ export default function Dashboard({ user, token, onLogout }: DashboardProps) {
                 Upgrade to Pro
               </button>
             )}
+            {user.role === 'admin' && (
+              <InviteUser
+                token={token}
+                onUserInvited={fetchNotes}
+                tenantName={user.tenant.name}
+              />
+            )}
             <button
               onClick={() => setShowCreateForm(true)}
               className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
@@ -254,7 +287,9 @@ export default function Dashboard({ user, token, onLogout }: DashboardProps) {
           <NotesList 
             notes={notes} 
             onDelete={handleDeleteNote}
+            onUpdate={handleUpdateNote}
             currentUserId={user.id}
+            currentUserEmail={user.email}
           />
         )}
       </main>

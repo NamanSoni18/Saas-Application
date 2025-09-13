@@ -1,5 +1,8 @@
 'use client'
 
+import { useState } from 'react'
+import NoteModal from './NoteModal'
+
 interface Note {
   id: string
   title: string
@@ -15,10 +18,21 @@ interface Note {
 interface NotesListProps {
   notes: Note[]
   onDelete: (noteId: string) => void
+  onUpdate: (noteId: string, title: string, content: string) => Promise<void>
   currentUserId: string
+  currentUserEmail: string
 }
 
-export default function NotesList({ notes, onDelete, currentUserId }: NotesListProps) {
+export default function NotesList({ 
+  notes, 
+  onDelete, 
+  onUpdate,
+  currentUserId, 
+  currentUserEmail 
+}: NotesListProps) {
+  const [selectedNote, setSelectedNote] = useState<Note | null>(null)
+  const [isModalOpen, setIsModalOpen] = useState(false)
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
       year: 'numeric',
@@ -27,6 +41,39 @@ export default function NotesList({ notes, onDelete, currentUserId }: NotesListP
       hour: '2-digit',
       minute: '2-digit',
     })
+  }
+
+  const truncateText = (text: string, maxLength: number = 150) => {
+    if (text.length <= maxLength) return text
+    return text.slice(0, maxLength) + '...'
+  }
+
+  const handleNoteClick = (note: Note) => {
+    setSelectedNote(note)
+    setIsModalOpen(true)
+  }
+
+  const handleCloseModal = () => {
+    setIsModalOpen(false)
+    setSelectedNote(null)
+  }
+
+  const handleSaveNote = async (id: string, title: string, content: string) => {
+    await onUpdate(id, title, content)
+    // Update the note in the list
+    if (selectedNote) {
+      setSelectedNote({
+        ...selectedNote,
+        title,
+        content,
+        updatedAt: new Date().toISOString()
+      })
+    }
+  }
+
+  const handleDeleteNote = async (id: string) => {
+    await onDelete(id)
+    handleCloseModal()
   }
 
   if (notes.length === 0) {
@@ -54,49 +101,62 @@ export default function NotesList({ notes, onDelete, currentUserId }: NotesListP
   }
 
   return (
-    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-      {notes.map((note) => (
-        <div
-          key={note.id}
-          className="bg-white overflow-hidden shadow rounded-lg border border-gray-200"
-        >
-          <div className="p-5">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-medium text-gray-900 truncate">
-                {note.title}
-              </h3>
-              <button
-                onClick={() => onDelete(note.id)}
-                className="text-red-600 hover:text-red-800 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 rounded"
-                title="Delete note"
-              >
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                  />
-                </svg>
-              </button>
-            </div>
+    <>
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {notes.map((note) => (
+          <div
+            key={note.id}
+            className="bg-white overflow-hidden shadow rounded-lg border border-gray-200 cursor-pointer hover:shadow-lg transition-shadow"
+            onClick={() => handleNoteClick(note)}
+          >
+            <div className="p-5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-medium text-gray-900 truncate pr-2">
+                  {note.title}
+                </h3>
+                <div className="flex-shrink-0">
+                  {note.user.id === currentUserId && (
+                    <div className="flex gap-1">
+                      <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                        Your note
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
 
-            <div className="mt-2">
-              <p className="text-sm text-gray-700 line-clamp-3">
-                {note.content}
-              </p>
-            </div>
+              <div className="mt-2">
+                <p className="text-sm text-gray-700 leading-relaxed">
+                  {truncateText(note.content)}
+                </p>
+              </div>
 
-            <div className="mt-4 text-xs text-gray-500 space-y-1">
-              <div>Created by: {note.user.email}</div>
-              <div>Created: {formatDate(note.createdAt)}</div>
-              {note.updatedAt !== note.createdAt && (
-                <div>Updated: {formatDate(note.updatedAt)}</div>
-              )}
+              <div className="mt-4 text-xs text-gray-500 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span>By: {note.user.email}</span>
+                  <span className="text-blue-600 hover:text-blue-800 font-medium">
+                    Click to view →
+                  </span>
+                </div>
+                <div>Created: {formatDate(note.createdAt)}</div>
+                {note.updatedAt !== note.createdAt && (
+                  <div>Updated: {formatDate(note.updatedAt)}</div>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+
+      {/* Note Modal */}
+      <NoteModal
+        isOpen={isModalOpen}
+        note={selectedNote}
+        onClose={handleCloseModal}
+        onSave={handleSaveNote}
+        onDelete={handleDeleteNote}
+        currentUserEmail={currentUserEmail}
+      />
+    </>
   )
 }
